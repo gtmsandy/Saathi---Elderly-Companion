@@ -1,66 +1,139 @@
-# Saathi — SIH26003
+# 🌼 Saathi — *A Familiar Day, Together*
 
-Tablet-first, offline-first cognitive games and memory support with a caregiver view and Hindi voice guidance.
+> **SIH26003 Prototype** · Offline-first, tablet-friendly cognitive games, daily reminders, and a bilingual **Hindi & English** voice companion built for older adults with memory loss and the families who care for them.
 
-**SIH prototype:** Built to demonstrate the idea and core flows. Small labels in the app identify areas that still need external services, device support, or real-world validation.
+---
 
-| Area | Prototype boundary |
-| --- | --- |
-| Family sync | Works across devices through the Node server locally or Netlify Functions and Blobs online. A sharing ID grants full access; user authentication and revocation are future work. |
-| AI companion | Text replies work when a reachable Qwen model service is running. A model on a laptop does not power a deployed site after that laptop is off. |
-| Hindi/English voice | Browser speech is a fallback. Live Bhashini speech needs credentials and has not yet been verified. Voice quality and availability vary by device. |
-| Reminders and caregiver insights | Notifications run while the app is open. Game scores are activity indicators, not a clinical assessment. |
-| Assamese conversation | The interface is translated; companion chat currently supports Hindi and English. |
+## 📖 The Story Behind Saathi
 
-## Run
+Imagine **Asha**, an older adult starting her morning on a tablet at home.  
+She doesn't want timers ticking down, punishing error sounds, or cluttered menus. She wants a calm morning companion that speaks gently in Hindi or English, reminds her when it is time for medicine or water, and offers a few familiar moments of practice.
 
-Requires Node.js 24 or later. Install dependencies before running the checks or deploying:
+Meanwhile, her family member across town opens Saathi on their phone or laptop, enters one **Sharing ID**, and immediately sees **only what they need**—activity trends, reminder management, and their shared companion conversation—without patient-game clutter.
 
-```sh
-npm ci
-npm start
+```mermaid
+flowchart LR
+    A["🌼 Patient Tablet<br/>My Day · Games · Voice"] -->|1. Tap Enable ID sharing| B["☁️ Saathi Sync API<br/>SQLite locally / Netlify Blobs online"]
+    B -->|2. Join with SAATHI-... ID| C["🩺 Joined Family View<br/>Caregiver · Companion · Settings"]
+    A <-->|Talk or type in Hindi / English| D["🤖 Groq AI + Voice<br/>Qwen3.8 Chat · Whisper ASR · Lekha/Rishi TTS"]
+    C <-->|Shared conversation & reminders| B
 ```
 
-Open [hamisaathi.vercel.app] to visit site
+---
 
-The local Node server stores shared data in `saathi.sqlite` in this directory. The file is ignored by Git. For a persistent Node deployment, set `PORT`, `HOST`, and optionally `SAATHI_DB` (a writable persistent path), serve over HTTPS, and back up the database. The Netlify deployment uses Functions and Netlify Blobs instead; its family spaces do not share the local SQLite database. A sharing ID is a 128-bit random access secret: anyone with it can read, edit, or delete that space. Share it privately; there is no password recovery or identity verification in this prototype.
+## ✨ What a Day with Saathi Looks Like
 
-## Demo
+### 1. Calm, Adaptive Cognitive Practice *(No Timers, No Shame)*
+Every session has **3 untimed rounds** across four familiar domains, adapting smoothly between **Levels 1–3** using an online beta-binomial mastery estimate in [`core.js`](./core.js):
 
-1. Open **Games** and play each of the four domains. Each session has three untimed rounds.
-2. Open **Caregiver** to see per-domain activity and add a reminder.
-3. Open **Settings** to see your unique sharing ID. Tap **Enable ID sharing** to save this space online.
-4. On another device using the same deployed server, enter that ID under **Join an existing shared space**. Both devices can edit the same profile, reminders, games and conversation history. Updates are checked about every 15 seconds while the page is open. The older code-and-passphrase flow remains available for existing spaces.
-5. From the family account, create a one-use care-team invite. Enter it on a health worker's device to open the read-only dashboard.
-6. After the first load, disconnect the network and reload. Games, reminders and local activity remain available; syncing resumes when online.
+| Domain | What Asha Plays | What It Gently Exercises |
+| --- | --- | --- |
+| 🧺 **Memory basket** | Preview everyday objects (mango, lotus, tea, kite, rhino, flower, bamboo) and recall what was shown | Short-term visual recall |
+| 🔎 **Find the fruit** | Tap every matching target inside a calm grid | Visual attention & scanning |
+| 🪴 **Daily steps** | Arrange 3 familiar steps (waking up, making tea, watering a plant) in order | Daily routine sequencing |
+| 🧩 **Pattern garden** | Complete a repeating object pattern | Pattern & object recognition |
 
-The selected language applies to navigation, games, forms, dashboard, dates, feedback, notifications, and spoken guidance. English speech uses a device voice. The main Hindi game prompts and default reminder phrases also ship as offline audio, so the Hindi voice test works without an installed Hindi voice. Custom reminder titles need a system voice for speech. Hindi and English commands use the browser's recognition API when available and may need a connection. All essential actions have touch controls. Family members can add optional translations for custom reminder titles; user-written text is otherwise shown as entered.
+### 2. Bilingual Hindi & English Voice Companion
+In **Talk with Saathi**, an older adult can **speak or type naturally in Hindi or English**—even typing Hindi while the interface is set to English—and receive calm, respectful replies read aloud automatically:
 
-See [SIH26003_PLAN.md](./SIH26003_PLAN.md) for the problem mapping, architecture, pitch, and real-world validation requirements.
+- **Reasoning & Chat:** Powered by **Groq** (`qwen/qwen3.8-27b` by default, with automatic model fallback via `/v1/models`) or any local `llama.cpp`-compatible server (`LLAMA_URL`).
+- **Voice Input (ASR):** Uses **Groq Whisper** (`whisper-large-v3-turbo`) for 16 kHz WAV audio in Hindi and English, with optional Bhashini or browser `SpeechRecognition` fallback.
+- **Voice Output (TTS):** Uses built-in macOS **Lekha** (`hi`) and **Rishi** (`en`) voices locally via [`tts.js`](./tts.js), optional Bhashini TTS, bundled offline Hindi `.wav` clips in [`voice/`](./voice), and browser `speechSynthesis` fallback.
+- **Safety First:** Built-in guardrails in [`companion-core.js`](./companion-core.js) keep Saathi honest about being AI, block medical diagnoses or medication changes, catch urgent falls from height immediately (`urgentFallReply`), and only include today's reminders when explicitly opted in.
 
-## Hindi and English conversation companion
+### 3. One Sharing ID, Two Tailored Experiences
+- **On the patient's device:** Full 5-tab layout (**My day**, **Companion**, **Games**, **Caregiver**, **Settings**). Tapping **Enable ID sharing** publishes the space under a 128-bit `SAATHI-...` ID.
+- **When a family member joins:** Entering that Sharing ID under **Join an existing shared space** opens a **streamlined 3-tab Family View** (**Caregiver**, **Companion**, **Settings**) with:
+  - Per-domain averages, recent session log, and a cautious **6-day real-play activity trend** (explicitly non-diagnostic, isolated from synthetic demo data).
+  - Remote **reminder management** (medicine, hydration, activity, appointments) with optional Hindi/English translations.
+  - A simplified **Settings** screen focused on sync status, copying the Sharing ID, leaving the shared space, or issuing a **one-use, 7-day read-only health-worker invite**.
 
-The highlighted **Talk to Saathi** section opens a private chat in the chosen site language. The interface offers text, microphone input, spoken replies, and an optional checkbox to share the day's reminders with the model. Chat turns are stored on this device and, when ID sharing is enabled, in the shared family database so trusted devices see the same conversation. The chat view shows turns in the selected language; switching language does not erase the other language’s turns. Clearing chat removes earlier turns across synced devices.
+### 4. Offline-First by Design
+After the first load, [`sw.js`](./sw.js) caches the app shell and bundled Hindi audio clips (`voice/*.wav`), while `localStorage` keeps games, reminders, and chats usable offline. When connectivity returns, [`mergeData`](./core.js) reconciles sessions, reminder tombstones, daily checks, and chat-clear cutoffs across devices.
 
-The companion uses the open-source Qwen3 4B model through a llama.cpp compatible HTTP service. On a local Mac with `llama-server` installed, run these in separate terminals:
+---
 
+## 🚀 Quick Start (Local with Groq)
+
+Requires **Node.js 24+** (`node:sqlite` and `process.loadEnvFile` are built in).
+
+1. **Create your `.env` file** from [`.env.example`](./.env.example) and paste a free API key from [Groq Console](https://console.groq.com/keys):
+   ```sh
+   cp .env.example .env
+   ```
+   ```env
+   GROQ_API_KEY=gsk_your_key_here
+   GROQ_MODEL=qwen/qwen3.8-27b
+   GROQ_ASR_MODEL=whisper-large-v3-turbo
+   ```
+2. **Start the server:**
+   ```sh
+   npm start
+   ```
+3. **Open in your browser:**  
+   Visit `http://127.0.0.1:4173`
+
+> [!TIP]
+> **Testing on two devices locally:** Tap **Enable ID sharing** in **Settings** on Device 1, copy the `SAATHI-...` ID, then open `http://127.0.0.1:4173` in another browser/profile and paste it under **Join an existing shared space** to try the streamlined Family View.
+
+*(Optional local offline LLM)*: You can still run `llama-server` locally instead of Groq by setting `LLAMA_URL=http://127.0.0.1:8080`:
 ```sh
 llama-server -hf Qwen/Qwen3-4B-GGUF:Q4_K_M --host 127.0.0.1 --port 8080 -c 4096 -ngl 99 --no-webui
-npm start
 ```
 
-The model download happens on first launch. Saathi checks `/health` and sends chat requests to `/v1/chat/completions`. If the model is unavailable, chat shows a clear error and preserves the unsent message; it does not invent a canned AI answer. Qwen3 is an open model, but a production inference server still needs compute and hosting. Bhashini is optional for speech and is not required for text replies.
+---
 
-**Deployment:** a model running on your laptop cannot serve a public deployment once the laptop is off. Deploy the Node app and a persistent model service on the same server, or point the Netlify Function at a separately hosted llama.cpp compatible endpoint. Configure `LLAMA_URL`, `LLAMA_MODEL` (the model ID accepted by that endpoint), and optional `LLAMA_API_KEY` in the **server environment**. Do not put the key in browser code. Keep the model endpoint private or require authentication. Free local inference is possible on hardware you control; a permanently available public AI service needs an always-on host and may incur hosting costs. Without it, text chat clearly reports that AI is unavailable; games and family sync still work.
+## 🏗️ Architecture & Project Map
 
-Bhashini handles speech, not conversation reasoning. Keep all Bhashini credentials on the server. For pipeline discovery, set `BHASHINI_USER_ID`, `BHASHINI_ULCA_API_KEY`, and `BHASHINI_PIPELINE_ID` in the server environment. Alternatively set `BHASHINI_INFERENCE_URL`, `BHASHINI_INFERENCE_KEY`, and language-specific service IDs (`BHASHINI_ASR_HI`, `BHASHINI_TTS_HI`, `BHASHINI_ASR_EN`, `BHASHINI_TTS_EN`). Mic recordings are sent as 16 kHz WAV to the server and from there to Bhashini only when voice input is used. When Bhashini TTS is connected, generated reply text is sent there for automatic spoken playback after each answer or when the user taps Hear reply. If Bhashini is not configured, the app tries browser speech recognition and device speech synthesis where available. Voice availability varies by browser and installed system voices. The Bhashini integration is adapter-tested with mock responses; live Bhashini speech remains unverified until credentials are supplied.
+```text
+SIH-Saathi/
+├── index.html & styles.css      # Zero-dependency editorial, high-contrast tablet UI
+├── app.js                       # Patient, Companion, Games, Caregiver, Joined & Settings views
+├── core.js                      # Adaptive difficulty (nextLevel), trends, voice intents, CRDT merge
+├── sw.js & manifest.webmanifest # Offline PWA cache + bundled Hindi prompt playback
+├── voice/                       # 16 pre-rendered offline Hindi WAV prompts (+ generate.py)
+├── server.js & data-core.js     # Node 24 HTTP server, .env loader, validation, node:sqlite store
+├── companion.js & companion-core.js # Groq / llama.cpp chat + Whisper ASR + safety guardrails
+├── tts.js & bhashini.js         # Free local macOS Lekha/Rishi WAV TTS + optional Bhashini client
+├── build.js                     # Copies browser assets into dist/ for static/Netlify publishing
+└── netlify/functions/api.mjs    # Serverless /api/* handler backed by @netlify/blobs
+```
 
-Saathi identifies itself as AI, avoids medical advice, and directs urgent situations to trusted people and emergency services. It is a companionship prototype, not a clinical or crisis service.
+---
 
-## Netlify deployment
+## 🧪 Tests & Deployment
 
-`netlify.toml` builds only browser assets into `dist/` and deploys the `/api/*` Function. The Function stores family spaces in Netlify Blobs, which persists across deploys. Deploy through a Git-connected Netlify project or the Netlify CLI with functions enabled. Uploading only `dist/` through the drag-and-drop interface creates a static site without the API.
+### Running Checks
+- **Core, Groq, TTS & sync tests** (zero external dependencies):
+  ```sh
+  node --test test.js companion.test.js
+  ```
+- **Full suite including Netlify Blobs tests** (install dependencies first):
+  ```sh
+  npm ci
+  npm test
+  ```
+- **Build browser bundle (`dist/`):**
+  ```sh
+  npm run build
+  ```
 
-After deployment, open `/api/companion/status`: it should return JSON. `model: false` means the Function is running but no reachable AI model is configured. The site works for games, reminders, offline use, and family sync without Bhashini. To enable AI and Bhashini, set their credentials only in Netlify environment variables and redeploy. Netlify uses its own family storage, so a local SQLite family code is not automatically imported.
+### Netlify Deployment
+[`netlify.toml`](./netlify.toml) builds browser assets into `dist/` and deploys [`netlify/functions/api.mjs`](./netlify/functions/api.mjs) using `@netlify/blobs`.
+- Deploy via a Git-connected Netlify site or Netlify CLI with Functions enabled (drag-and-drop `dist/` alone will not include `/api/*`).
+- Set `GROQ_API_KEY` (and optional `GROQ_MODEL`, `GROQ_ASR_MODEL`, or `BHASHINI_*` variables) in **Netlify Environment Variables**—never in browser code.
+- Verify deployment by visiting `/api/companion/status` (`model: true` confirms the function and AI key are active).
 
-Local SQLite files, environment files, logs, `node_modules`, and downloaded model weights are ignored. The published `dist/` contains only browser files and bundled demo audio. Do not commit API keys, real family data, chat exports, or model weights. A previous GitHub upload included `saathi.sqlite`; the current tree removes it, but the old Git commit still contains it. If its IDs or data were real, replace the shared IDs and remove the file from Git history before treating the repository as private or secure.
+---
+
+## ⚠️ Prototype Boundaries & Responsibility
+
+| Area | Current Prototype Scope |
+| --- | --- |
+| **Clinical scope** | Cognitive games, companion chat, and activity trends are **not** diagnostic, therapeutic, or crisis tools. |
+| **Sharing & Auth** | A `SAATHI-...` sharing ID grants full edit access to that space; user accounts and token revocation are future work. |
+| **Voice TTS in Cloud** | Free `Lekha`/`Rishi` server WAV synthesis runs on local macOS hosts; cloud/Netlify deployments use browser `speechSynthesis` (plus bundled offline Hindi prompts) unless Bhashini TTS credentials are supplied. |
+| **Notifications** | Browser reminder notifications fire only while the app is open; background Web Push is future work. |
+| **Data hygiene** | `.env`, `saathi.sqlite`, `dist/`, and `node_modules/` are gitignored—never commit API keys or real patient data. *(An early Git commit in repo history included a sample `saathi.sqlite`; rotate any IDs before treating historical clones as private.)* |
+
+For deeper problem mapping, clinical caution notes, and SIH pitch details, see [`SIH26003_PLAN.md`](./SIH26003_PLAN.md).
